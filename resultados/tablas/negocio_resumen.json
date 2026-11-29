@@ -1,0 +1,28 @@
+{
+  "recall20": 0.5706239549414768,
+  "lift20": 2.8531197747073835,
+  "visitantesExtraVsAzar20": 4212,
+  "reduccionContactos50": 0.686284943273598,
+  "incremental": {
+    "umbralSeleccion": 0.16388620707937424,
+    "global": {
+      "tasaCampana": 0.11012899911803758,
+      "nCampana": 103179,
+      "tasaControl": 0.1025786358297738,
+      "nControl": 171137,
+      "difPp": 0.7550363288263778,
+      "ic95InfPp": 0.5159708568391834,
+      "ic95SupPp": 0.9941018008135722
+    },
+    "seleccionado": {
+      "tasaCampana": 0.31422340683305067,
+      "nCampana": 20635,
+      "tasaControl": 0.300839231848998,
+      "nControl": 33483,
+      "difPp": 1.3384174984052644,
+      "ic95InfPp": 0.5368604473658766,
+      "ic95SupPp": 2.1399745494446525,
+      "visitasIncrementalesEstimadas": 276.1824507959263
+    }
+  }
+}

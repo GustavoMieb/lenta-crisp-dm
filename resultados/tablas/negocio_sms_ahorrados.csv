@@ -1,0 +1,4 @@
+objetivoRecall,capacidadModelo,contactosModelo,capacidadAzar,contactosAzar,capacidadReglaSms,ahorroContactosVsAzar,reduccionPorcentualVsAzar
+0.25,0.06,6190,0.26,26826,0.28,20636,0.769253709088198
+0.5,0.16,16508,0.51,52621,0.55,36113,0.686284943273598
+0.75,0.36,37144,0.76,78416,0.72,41272,0.5263211589471537

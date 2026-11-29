@@ -1,0 +1,33 @@
+{
+  "auc": 0.5593814107308512,
+  "aucPorFold": [
+    0.5606,
+    0.5602,
+    0.5583,
+    0.5584
+  ],
+  "nVariablesDesequilibradas": 1,
+  "nVariables": 192,
+  "top5Desequilibradas": [
+    {
+      "variable": "response_sms",
+      "smd": 0.19790675777620662
+    },
+    {
+      "variable": "response_viber",
+      "smd": 0.06849079955852526
+    },
+    {
+      "variable": "k_var_count_per_cheque_1m_g34",
+      "smd": 0.025343565147866093
+    },
+    {
+      "variable": "crazy_purchases_cheque_count_12m",
+      "smd": 0.02493054871122608
+    },
+    {
+      "variable": "crazy_purchases_goods_count_12m",
+      "smd": 0.024411103522363878
+    }
+  ]
+}

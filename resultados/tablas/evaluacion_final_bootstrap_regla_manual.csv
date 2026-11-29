@@ -1,0 +1,3 @@
+modelo,referencia,diferencia,visitasDeMas,ic95Inferior,ic95Superior
+lightgbm,referenciaActividadReciente,0.021737217284167998,247,0.016242009457831195,0.02618432625844779
+logistica,referenciaActividadReciente,0.015048842735193246,171,0.00878392404166429,0.020298065845936294

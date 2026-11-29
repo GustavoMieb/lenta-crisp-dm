@@ -1,0 +1,20 @@
+# entorno
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+
+# datos: se descargan con el notebook 02
+data/*
+!data/README.md
+
+# archivo grande que se regenera con el notebook 06
+resultados/priorizacion_prueba_final.csv
+
+# intermedios de LaTeX del artículo (el PDF sí se versiona)
+articulo.aux
+articulo.log
+articulo.out
+articulo.fls
+articulo.fdb_latexmk
+articulo.synctex.gz

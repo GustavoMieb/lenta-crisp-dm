@@ -1,0 +1,39 @@
+{
+  "bootstrap": {
+    "Transf. clase": {
+      "uplift20": 4.163,
+      "uplift20_ic95": [
+        3.225,
+        5.077
+      ],
+      "decilSuperior": 5.39,
+      "decilSup_ic95": [
+        4.128,
+        6.539
+      ]
+    },
+    "T-learner": {
+      "uplift20": 1.745,
+      "uplift20_ic95": [
+        0.665,
+        2.753
+      ],
+      "decilSuperior": 2.453,
+      "decilSup_ic95": [
+        0.747,
+        4.144
+      ]
+    }
+  },
+  "ipw": {
+    "ipwAtePp": 0.613,
+    "ipwAte_ic95": [
+      0.427,
+      0.785
+    ],
+    "propensionMedia": 0.751
+  },
+  "ateIngenuoPp": 0.755,
+  "ateAjustadoSmsPp": 0.58,
+  "referenciaPropension20Pp": 1.34
+}

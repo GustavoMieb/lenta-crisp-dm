@@ -1,0 +1,535 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm,columnsep=0.7cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\captionsetup{font=small,labelfont=bf}
+\decimalpoint
+\raggedbottom
+
+% Las figuras viven en resultados/figuras/ dentro del repositorio
+\graphicspath{{resultados/figuras/}}
+
+% Liga del repositorio
+\newcommand{\repositorio}{https://github.com/GustavoMieb/lenta-crisp-dm}
+
+\title{\Large\bfseries ¿A quién mandarle el SMS? Priorización de una campaña de marketing directo con CRISP-DM: el caso Lenta}
+\author{Gustavo Mier Basilio \and Isaac Monroy Villegas \and Carlo Killiano Ferrera Guardarrama\\[4pt]
+\small Licenciatura en Ciencia de Datos, IIMAS, Universidad Nacional Autónoma de México\\
+\small Minería de Datos, noviembre de 2026}
+\date{}
+
+\begin{document}
+\twocolumn[
+\maketitle
+\begin{abstract}
+\noindent Cuando una empresa solo puede contactar a una parte de sus clientes, tiene que decidir a quién mandarle el
+mensaje. Usamos los datos públicos de una campaña de SMS del supermercado ruso Lenta (687\,029 clientes, 193
+variables previas a la campaña) para responder si un modelo identifica mejor a quienes visitan la tienda que una regla
+basada en el historial de respuesta a SMS, con una capacidad de contacto del 20\,\%. Seguimos la metodología CRISP-DM
+y regresamos dos veces a fases anteriores cuando los resultados lo pidieron. En una prueba reservada de 103\,179
+clientes, LightGBM concentró el 57.1\,\% de las visitas dentro del 20\,\% contactado, frente al 18.2\,\% del
+historial de SMS (que rinde peor que el azar), el 48.1\,\% de un índice de actividad anual y el 54.9\,\% de una regla
+manual de actividad reciente. La regresión logística quedó a 76 visitas de LightGBM. Al comparar con el grupo de
+control encontramos que el modelo prioriza sobre todo a clientes que visitarían sin el mensaje: dentro del tramo
+elegido visitó el 31.4\,\% de la campaña y el 30.1\,\% del control. Sobre ese resultado añadimos dos extensiones: una
+traducción del modelo a una decisión de presupuesto (para alcanzar a la mitad de los visitantes basta contactar al
+16\,\% de la base y no al 51\,\%) y un modelado de uplift que ordena por el efecto del SMS; ordenar por efecto triplica
+el incremental dentro del mismo presupuesto (+4.16 frente a +1.34 puntos), aunque el efecto promedio es pequeño y
+descriptivo.\par\vspace{4pt}
+\textbf{Palabras clave:} CRISP-DM, marketing directo, priorización, LightGBM, regresión logística, propensión, uplift.
+\end{abstract}
+\vspace{0.6cm}
+]
+
+\section{Introducción}
+
+Mandar un SMS cuesta poco, pero mandárselo a toda la base de clientes cansa el canal y gasta presupuesto en personas
+que no van a responder. Por eso los equipos de marketing directo suelen priorizar: ordenan a los clientes y contactan
+de arriba hacia abajo hasta llenar su capacidad. La pregunta práctica es con qué criterio ordenarlos.
+
+Lenta, una cadena rusa de supermercados e hipermercados, organizó en junio de 2020 junto con Microsoft el hackatón
+BigTarget, cuyo objetivo público era mejorar la selección de clientes para campañas de SMS \cite{habr}. Los datos de
+esa campaña los distribuye hoy la biblioteca scikit-uplift \cite{sklift}. Cada registro tiene 193 variables de compras,
+descuentos, regularidad de visitas, demografía y respuesta a mensajes anteriores, una bandera que dice si el cliente
+recibió la campaña o quedó como control, y una respuesta binaria: si visitó la tienda.
+
+Planteamos la siguiente pregunta: entre los clientes que recibieron la campaña, ¿podemos identificar quiénes visitan la
+tienda mejor que ordenándolos por su historial de respuesta a SMS? Trabajamos con la metodología CRISP-DM
+\cite{chapman2000} y organizamos el artículo por sus fases. Sobre el resultado del proyecto base añadimos dos
+extensiones que no reabren el modelado: traducir el modelo a una decisión de negocio y modelar el efecto incremental
+del SMS (uplift). El código, los ocho notebooks (seis de las fases de CRISP-DM y dos de las extensiones) y los
+resultados están en \url{\repositorio}.
+
+\section{Metodología}
+
+CRISP-DM divide un proyecto de minería de datos en seis fases: comprensión del negocio, comprensión de los datos,
+preparación, modelado, evaluación y despliegue \cite{chapman2000,shearer2000}. Las fases no se recorren una sola vez:
+la guía prevé regresar a una fase anterior cuando un resultado cambia lo que sabíamos. En nuestro caso eso pasó dos
+veces (figura~\ref{fig:crisp}). La exploración de los datos nos hizo cambiar las referencias de comparación antes de
+entrenar cualquier modelo, y la evaluación nos regresó al modelado para probar una regla manual y la sensibilidad a
+las ventanas de tiempo.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  fase/.style={draw, rounded corners=3pt, fill=blue!6, minimum width=2.2cm, minimum height=0.7cm, align=center, font=\footnotesize},
+  flecha/.style={-{Latex[length=2mm]}, thick},
+  regreso/.style={-{Latex[length=2mm]}, thick, dashed, red!70!black},
+  nota/.style={font=\scriptsize, text=red!70!black, align=center}]
+\node[fase] (n) at (0,2.3) {1. Negocio};
+\node[fase] (d) at (2.75,1.25) {2. Datos};
+\node[fase] (p) at (2.75,-0.45) {3. Preparación};
+\node[fase] (m) at (0,-1.5) {4. Modelado};
+\node[fase] (e) at (-2.75,-0.45) {5. Evaluación};
+\node[fase] (s) at (-2.75,1.25) {6. Despliegue};
+\draw[flecha] (n) -- (d);
+\draw[flecha] (d) -- (p);
+\draw[flecha] (p) -- (m);
+\draw[flecha] (m) -- (e);
+\draw[flecha] (e) -- (s);
+\draw[regreso] (p.west) to[out=170, in=-80] (n.south);
+\node[nota] at (1.35,0.55) {nueva\\referencia};
+\draw[regreso] (e.south) to[out=-80, in=180] ([yshift=-2pt]m.west);
+\node[nota] at (-2.35,-2.05) {regla manual y ventanas};
+\end{tikzpicture}
+\caption{Fases de CRISP-DM. Las flechas punteadas son los dos regresos que hicimos durante el proyecto.}
+\label{fig:crisp}
+\end{figure}
+
+Trabajamos en Python con pandas, scikit-learn \cite{sklearn} y LightGBM \cite{lightgbm}. Cada fase tiene su notebook
+en el repositorio; las funciones que se repiten entre notebooks (métricas, preparación y validación cruzada) están en
+un solo archivo. La validación cruzada completa de los modelos tardó alrededor de dos horas en una laptop con 8\,GB de
+RAM, así que el notebook de modelado puede cargar los resultados guardados o repetir todo con una variable. Las dos
+extensiones (secciones~\ref{sec:negocio} y~\ref{sec:uplift}) usan el modelo final ya congelado: no reentrenan ni
+reeligen nada.
+
+\section{Comprensión del negocio}
+
+Imaginamos a un equipo de marketing que no puede contactar a toda su base. Sin modelo, un criterio fácil de defender
+es ordenar a los clientes por su historial de respuesta a SMS (\texttt{response\_sms}, la proporción de SMS anteriores
+a los que el cliente respondió con una visita). Esa fue nuestra referencia comercial; la propusimos nosotros, porque no
+sabemos qué regla usaba Lenta.
+
+El objetivo de negocio es que, con una capacidad limitada, la audiencia elegida contenga la mayor cantidad posible de
+clientes que visitan la tienda, usando solo información anterior al envío. Lo tradujimos a un problema de
+clasificación binaria evaluado por el orden que inducen las puntuaciones, sin fijar un umbral. Fijamos una capacidad
+de 20\,\% como supuesto académico y reportamos también 5, 10, 30 y 50\,\%.
+
+La métrica principal es el \emph{Recall@20\%}: visitas dentro del 20\,\% contactado entre visitas totales. Responde
+directamente la pregunta de negocio y una selección al azar da, en promedio, 0.20. Como apoyo usamos la precisión y el
+lift en el mismo corte, la Average Precision, el ROC AUC, el Brier \cite{brier1950} y la curva de calibración. Antes
+de comparar nada fijamos que $k = \lfloor 0.2\,n \rfloor$, que los empates se rompen con una permutación aleatoria con
+semilla fija e independiente de la respuesta, y que los clientes sin historial van al final del orden.
+
+Desde el principio separamos propensión de efecto. La variable de respuesta dice si el cliente visitó la tienda, no si
+lo hizo por el SMS. Un comprador habitual tiene alta probabilidad de visitar con o sin mensaje, así que un buen orden
+por propensión no demuestra que contactar genere visitas \cite{gutierrez2017}. Por eso el grupo de control no entra
+al entrenamiento.
+
+\section{Comprensión de los datos}
+
+Descargamos el archivo desde la dirección que usa scikit-uplift. Su MD5 coincidió con el oficial, así que trabajamos
+con el mismo archivo que distribuye la biblioteca. Tiene 687\,029 registros y 195 columnas: 515\,892 clientes de
+campaña (11.0\,\% visitó) y 171\,137 de control (10.3\,\%). Aunque la documentación menciona un identificador de
+cliente, el archivo no lo trae, y tampoco tiene fechas. Esto nos impidió validar por persona o en el tiempo.
+
+El 99.2\,\% de las filas tiene al menos un faltante, pero solo el 19.3\,\% de las celdas está vacío. Eliminar filas
+incompletas nos habría dejado 5\,649 registros. Revisando los patrones vimos que los nulos tienen significado: 8\,581
+filas carecen al mismo tiempo de género, hijos, edad, antigüedad e historial de SMS (un bloque de perfil ausente), y
+los coeficientes de variación del ticket faltan sobre todo cuando el cliente tuvo cero, uno o dos tickets en la
+ventana. Decidimos tratar el nulo como información y no eliminar filas.
+
+No encontramos filas idénticas. Solo 12 registros de campaña (6 pares) comparten las 193 variables. Construimos un
+diccionario de datos con el significado, el bloque comercial, la ventana y la unidad de cada columna. Todas las
+variables están documentadas como previas a la campaña.
+
+El hallazgo más importante de esta fase fue sobre la referencia comercial. En el grupo de campaña,
+\texttt{response\_sms} toma 109 valores distintos, pero 288\,667 clientes (56.0\,\%) tienen exactamente 1.0. Con una
+capacidad de 20\,\%, toda la selección de la referencia cae dentro de ese bloque y la decide el desempate, es decir,
+el azar.
+
+\section{Preparación de los datos}
+
+Antes de mirar la relación de cualquier variable con la respuesta apartamos el 20\,\% del grupo de campaña como prueba
+final (103\,179 registros), estratificando por la respuesta y con semilla fija. El 80\,\% restante (412\,713
+registros, desarrollo) lo dividimos en cinco folds estratificados. Guardamos un hash de cada parte para comprobar en
+cada notebook que la partición no cambió.
+
+Con desarrollo hicimos la exploración supervisada (figura~\ref{fig:sms}). La tasa de visita no sube con el historial
+de SMS: quienes ``siempre respondieron'' visitan 10.3\,\%, por debajo del promedio de 11.0\,\%, mientras que el tramo
+$[0.9, 1.0)$ visita 18.3\,\% y los clientes sin historial 17.9\,\%. El grupo de control muestra el mismo patrón.
+Creemos que la proporción se calcula con muy pocos mensajes (quien recibió uno y respondió vale 1.0), pero el número
+de SMS recibidos no viene en los datos.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{exploracion_tasa_por_nivel_sms.png}
+\caption{Tasa de visita por historial de respuesta a SMS en desarrollo. La línea punteada es la tasa base.}
+\label{fig:sms}
+\end{figure}
+
+La actividad de compra, en cambio, ordena muy bien la respuesta (figura~\ref{fig:actividad}). Sumamos los conteos de
+tickets por grupo de producto a 12 meses; como un ticket puede contar en varios grupos, a esa suma la llamamos índice
+de actividad. Con índice cero visita el 3.3\,\% y con índice mayor que 200 el 38.3\,\%. Las variables con mayor AUC
+individual (alrededor de 0.70) son conteos de tickets y ventas, mientras que las de comunicaciones tienen un AUC de
+0.503.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{exploracion_tasa_por_tickets12m.png}
+\caption{Tasa de visita según el índice de actividad a 12 meses (desarrollo).}
+\label{fig:actividad}
+\end{figure}
+
+Este resultado nos regresó a la fase de negocio. Si la referencia SMS rinde como el azar, ganarle no prueba nada, así
+que antes de entrenar agregamos una segunda referencia que un analista podría usar sin modelo: ordenar por el índice de
+actividad a 12 meses. También agregamos una variable con el número de predictores faltantes de cada registro.
+
+Para medir cuánto aporta cada tipo de información definimos tres bloques acumulativos: comunicaciones (2 variables),
+compras y promociones (161) y completo (193). Para la regresión logística aplicamos \texttt{log1p} a conteos e
+importes, imputamos con la mediana, agregamos un indicador de faltante por cada grupo de columnas con la misma máscara
+de nulos y estandarizamos. Todo se aprende solo con el entrenamiento de cada fold. LightGBM recibe los nulos tal cual.
+No usamos pesos por clase ni sobremuestreo, porque queríamos poder leer las puntuaciones como probabilidades.
+
+\section{Modelado}
+
+Comparamos cinco estrategias en los mismos cinco folds: selección aleatoria, referencia SMS, referencia de actividad,
+regresión logística regularizada (8 configuraciones) y LightGBM (10 configuraciones, con early stopping sobre un 10\,\%
+del entrenamiento de cada fold). Antes de ver resultados fijamos la regla de selección: gana el mayor
+\emph{Recall@20\%} promedio, y si otra configuración está a menos de 0.002 se elige la más sencilla.
+
+Las diez configuraciones de LightGBM quedaron entre 0.564 y 0.567 y las ocho de la logística entre 0.557 y 0.558.
+Dentro de cada familia las diferencias fueron menores que la variación entre folds (desviación de 0.004 a 0.006), así
+que decidió la regla de simplicidad: LightGBM con 31 hojas y regularización L2 de 10, y logística con $C = 0.001$. Las
+dos configuraciones con pesos por clase no ordenaron mejor y subieron el Brier de 0.083 a 0.18.
+
+Las referencias se comportaron como anticipaba la exploración. La selección aleatoria obtuvo 0.198 y la referencia SMS
+0.188, por debajo del azar en los cinco folds. Calculamos además el recall que tendría la referencia SMS si los
+empates se rompieran completamente al azar, y coincidió con el observado, así que el resultado no depende de nuestra
+semilla. La referencia de actividad llegó a 0.481.
+
+\begin{table}[t]
+\centering
+\small
+\caption{\emph{Recall@20\%} promedio en validación cruzada por bloque de variables.}
+\label{tab:bloques}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Bloque & Variables & Logística & LightGBM \\
+\midrule
+Comunicaciones & 2 & 0.202 & 0.354 \\
+Compras y promociones & 161 & 0.549 & 0.555 \\
+Completo & 193 & 0.557 & 0.565 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+La comparación por bloques (tabla~\ref{tab:bloques}) muestra de dónde viene la información. Con solo el historial de
+comunicaciones, la logística no supera al azar y LightGBM llega a 0.354 porque aprovecha la relación no lineal de
+\texttt{response\_sms}. Compras y promociones aportan casi toda la señal, y el bloque completo agrega alrededor de 0.01.
+
+Para interpretar el modelo permutamos bloques de variables en un fold de validación. Revolver las 27 variables de
+regularidad de visitas bajó el \emph{Recall@20\%} en 0.179; las de compras, en 0.037; las de comunicaciones, nada. Las
+tres variables con más ganancia son los coeficientes de variación de los días entre visitas a 1 mes, 15 días y 3
+meses. Como la documentación no da su fórmula, no las traducimos a número de visitas, pero un valor mayor que cero
+requiere varias visitas con intervalos distintos: a 15 días esos clientes visitan el 35.8\,\% de las veces, contra el
+6.2\,\% de los que tienen cero. En la práctica, el modelo se fija en quién ha ido a la tienda recientemente.
+
+\section{Evaluación}
+
+Con los modelos y las referencias congelados, reentrenamos con todo desarrollo (LightGBM con 204 árboles, la mediana
+de los folds) y evaluamos una sola vez en la prueba. La tabla~\ref{tab:prueba} resume los resultados.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Resultados en la prueba final: 103\,179 clientes, 11\,363 visitas y $k = 20\,635$ contactos (20\,\%). La
+regla manual se definió después de la evaluación principal (sección~\ref{sec:regla}).}
+\label{tab:prueba}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+Estrategia & Visitas en el 20\,\% & Recall@20\% & Precision@20\% & Lift@20\% & Recall@5\% & Recall@50\% & AP & ROC AUC \\
+\midrule
+Selección aleatoria & 2\,272 & 0.200 & 0.110 & 1.00 & 0.047 & 0.500 & 0.110 & 0.499 \\
+Historial de SMS & 2\,070 & 0.182 & 0.100 & 0.91 & 0.040 & 0.460 & 0.106 & 0.494 \\
+Índice de actividad 12 meses & 5\,468 & 0.481 & 0.265 & 2.41 & 0.186 & 0.784 & 0.291 & 0.733 \\
+Regla manual de actividad reciente & 6\,237 & 0.549 & 0.302 & 2.74 & 0.207 & 0.816 & 0.337 & 0.770 \\
+Regresión logística & 6\,408 & 0.564 & 0.311 & 2.82 & 0.224 & 0.847 & 0.368 & 0.790 \\
+LightGBM & 6\,484 & 0.571 & 0.314 & 2.85 & 0.232 & 0.853 & 0.385 & 0.796 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+LightGBM dejó dentro del 20\,\% contactado 6\,484 de las 11\,363 visitas. Eso son 4\,414 visitas más que la referencia
+SMS (un recall 3.13 veces mayor) y 1\,016 más que la referencia de actividad. Los resultados se parecen a los de
+validación (0.565 $\pm$ 0.006), así que no vemos señales de que la selección en desarrollo haya sobreajustado. La
+ventaja se mantiene en todas las capacidades.
+
+Para la incertidumbre usamos un bootstrap pareado de 1\,000 réplicas \cite{efron1993}: en cada réplica se remuestrean
+los mismos clientes para las dos estrategias y se reconstruye el 20\,\%. La tabla~\ref{tab:bootstrap} muestra que
+todas las diferencias excluyen el cero. La de LightGBM contra la logística es pequeña (76 visitas, 1.2\,\% relativo),
+aunque el 99.9\,\% de las réplicas sale a favor de LightGBM. Estos intervalos dicen que las diferencias no dependen de
+qué clientes cayeron en la prueba; no garantizan que se repitan en otra campaña.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Diferencia de \emph{Recall@20\%} en la prueba con intervalo bootstrap pareado del 95\,\%.}
+\label{tab:bootstrap}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Comparación & Diferencia & IC 95\,\% & Visitas \\
+\midrule
+LightGBM vs. SMS & 0.389 & [0.378, 0.399] & 4\,414 \\
+LightGBM vs. actividad & 0.089 & [0.082, 0.098] & 1\,016 \\
+LightGBM vs. regla manual & 0.022 & [0.016, 0.026] & 247 \\
+Logística vs. actividad & 0.083 & [0.075, 0.091] & 940 \\
+LightGBM vs. logística & 0.007 & [0.002, 0.011] & 76 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{evaluacion_ganancias_calibracion.png}
+\caption{Curva de ganancias (izquierda) y calibración por deciles de probabilidad (derecha) en la prueba final.}
+\label{fig:ganancias}
+\end{figure*}
+
+En la curva de ganancias (figura~\ref{fig:ganancias}) los dos modelos quedan por encima de las referencias en todo el
+rango, y la referencia SMS va por debajo de la diagonal hasta que se agota el bloque de clientes con 1.0. Los dos
+modelos están bien calibrados por grupos: la probabilidad media predicha es 0.110, igual a la tasa observada; ningún
+decil se aleja más de 0.81 puntos porcentuales (0.51 en la logística), y el Brier es entre 15 y 16\,\% menor que el de
+predecir siempre la tasa base.
+
+\subsection{Regreso al modelado: regla manual y ventanas de tiempo}
+\label{sec:regla}
+
+La interpretación nos dejó dos preguntas, y para contestarlas volvimos al modelado después de la evaluación
+principal. La primera: si el modelo se basa en la actividad reciente, ¿un analista con ese conocimiento podría llegar
+casi igual de lejos sin modelo? Definimos dos reglas sin ajustar nada y las comparamos en los cinco folds. La primera
+ordena por el índice de actividad a 3 meses (0.484 en desarrollo). La segunda ordena primero a quienes tienen
+variabilidad positiva en los días entre visitas a 15 días, luego a 1 mes, y después por actividad a 3 y 12 meses
+(0.545). Llevamos solo la segunda a la prueba, donde obtuvo 0.549. LightGBM le ganó por 247 visitas. Esto cambió la
+forma de contar el resultado: de las 1\,016 visitas que el modelo le saca a la referencia anual, unas tres cuartas
+partes se logran con una regla manual bien pensada. Como la regla se diseñó sabiendo qué usa el modelo y con la prueba
+ya abierta, lo presentamos como complemento y no con el mismo peso que la comparación principal.
+
+La segunda pregunta era cuánto dependemos de las ventanas de 15 días y 1 mes, que son anteriores a la campaña solo
+según la documentación. Reentrenamos los modelos sin ellas, solo en desarrollo. LightGBM bajó de 0.565 a 0.533 con
+ventanas de 6 y 12 meses y a 0.516 solo con 12 meses, que sigue por encima de la referencia anual (0.481). Si las
+ventanas cortas tuvieran información posterior al envío, el modelo conservaría la ventaja pero perdería cerca de la
+mitad.
+
+\subsection{¿El modelo elige a quienes visitan por la campaña?}
+\label{sec:control}
+
+El archivo trae 171\,137 clientes de control que el modelo nunca vio. Los puntuamos con el modelo final y comparamos
+su tasa de visita con la de la prueba de campaña dentro de los mismos grupos de puntuación (figura~\ref{fig:control}).
+Los grupos se parecen mucho (diferencia de medias estandarizada máxima de 0.031 en 26 comparaciones), pero no
+encontramos documentación de cómo se asignaron, así que reportamos diferencias observadas y no efectos.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{contraste_control_deciles.png}
+\caption{Tasa de visita de campaña (prueba) y control por decil de puntuación del modelo, y su diferencia con
+intervalos del 95\,\% (puntos) y con corrección de Bonferroni (barras grises). Es una comparación descriptiva, no un
+efecto causal.}
+\label{fig:control}
+\end{figure*}
+
+En toda la base visitó el 11.01\,\% de campaña y el 10.26\,\% de control (+0.76 puntos, IC [0.52, 0.99]). Dentro del
+20\,\% que prioriza el modelo, el 31.42\,\% de campaña y el 30.08\,\% de control (+1.34 puntos, IC [0.54, 2.14]).
+Ningún decil tiene una diferencia que excluya el cero con la corrección de Bonferroni. La concentración de visitas que
+mide el estudio aparece casi igual sin campaña: el modelo ordena sobre todo por propensión a visitar.
+
+\section{Despliegue}
+
+El proyecto no incluye poner el modelo en producción. En esta fase dejamos una lista de priorización de la prueba con
+la puntuación, el rango y la selección de cada estrategia, y escribimos qué haría falta para usarlo. Las selecciones
+de los dos modelos coinciden en el 88\,\% de los clientes; la del historial de SMS comparte con las demás más o menos
+lo mismo que una selección al azar.
+
+Para una campaña con capacidad limitada recomendamos ordenar por la puntuación de LightGBM, o por la logística si el
+equipo necesita coeficientes, y no priorizar por el historial de SMS tal como está calculado. Si no se puede operar un
+modelo, la regla manual de actividad reciente es la mejor alternativa que probamos. Antes de usarlo haría falta un
+identificador de cliente, datos con fecha garantizada antes del envío, una validación en otra campaña y, si se quiere
+elegir a quién le cambia la decisión el mensaje, un grupo de control aleatorio dentro de cada segmento.
+
+\section{Del modelo a la decisión de negocio}
+\label{sec:negocio}
+
+Las fases anteriores cierran el proyecto CRISP-DM. Las dos secciones que siguen son extensiones sobre el mismo modelo
+congelado, pensadas para una presentación: primero traducimos el recall a una decisión de presupuesto y describimos a
+la audiencia; luego (sección~\ref{sec:uplift}) atacamos la pregunta causal.
+
+\subsection{Presupuesto, ahorro de SMS y punto de equilibrio}
+
+La curva de la figura~\ref{fig:presupuesto} responde la pregunta de presupuesto: con cada nivel de contacto, qué
+fracción de las visitas queda dentro de la selección. Al 20\,\% el modelo deja dentro 4\,212 visitantes más que una
+selección aleatoria del mismo tamaño. Leída al revés, dice cuánto SMS se ahorra: para alcanzar a la mitad de los
+visitantes el modelo contacta al 16\,\% de la base y el azar al 51\,\%, un 69\,\% menos de mensajes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{negocio_curva_presupuesto.png}
+\caption{Visitantes alcanzados según el presupuesto de contacto. El punto marca el 20\,\% de contactos.}
+\label{fig:presupuesto}
+\end{figure}
+
+Para acercarnos al valor económico comparamos la tasa de visita de la campaña contra el control dentro del 20\,\%
+priorizado (el umbral se fija con la campaña y se aplica igual al control): la diferencia descriptiva es +1.34 puntos.
+Sobre esa tasa incremental planteamos un retorno de inversión con supuestos de costo ilustrativos, ya que no hay
+cifras reales de Lenta. La cifra robusta es el punto de equilibrio: la campaña conviene si una visita vale al menos
+37, 75 o 149 unidades monetarias cuando el SMS cuesta 0.5, 1 o 2. Es un marco de decisión, no una promesa de retorno.
+
+\subsection{Perfil del cliente objetivo y enriquecimiento}
+
+Una audiencia solo es accionable si se puede describir. El 20\,\% priorizado se distingue del resto por la actividad de
+compra (índice de tickets a 12 meses 5.6 veces mayor) y, sobre todo, por la regularidad de visita reciente (10.7 veces
+más frecuente), no por la demografía: la edad mediana (43 frente a 42 años) y la proporción de mujeres (62\,\% frente a
+65\,\%) casi no cambian. Es el mismo mensaje de la interpretación del modelo, ahora en términos de negocio.
+
+Lo enriquecemos con una segmentación RFM construida con proxies documentados (frecuencia = tickets a 12 meses, monto =
+gasto a 12 meses, recencia = intensidad de compra reciente, ya que el dato no trae ``días desde la última visita''). La
+tasa de visita baja de los Campeones (25.2\,\%, 22.9\,\% de la base) a los que Hibernan (3.6\,\%, 32.3\,\% de la base),
+y el 20\,\% priorizado se compone en un 72\,\% de Campeones: la audiencia que arma el modelo coincide con el segmento de
+mayor valor por las reglas clásicas de marketing. Por categoría de producto, los compradores de las 17 categorías con
+señal visitan entre 1.11 y 1.39 veces la tasa base. Un mapa geográfico no es posible porque el dato está anonimizado
+(sin ciudad, tienda, coordenadas ni fechas); el análogo honesto es una proyección 2D del espacio de variables
+(figura~\ref{fig:mapa}), donde la propensión del modelo y los segmentos RFM se alinean en las mismas zonas.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{enriquecimiento_embedding.png}
+\caption{Mapa de clientes: proyección 2D (PCA\,$\rightarrow$\,t-SNE) de la base, coloreada por propensión del modelo
+(izquierda) y por segmento RFM (derecha). Las dos vistas se alinean.}
+\label{fig:mapa}
+\end{figure*}
+
+\section{Modelado de uplift}
+\label{sec:uplift}
+
+El contraste con el control (sección~\ref{sec:control}) mostró el límite del proyecto base: el modelo ordena por
+propensión a visitar, no por efecto del SMS. La pregunta original del hackatón era la otra, ¿a quién le cambia la
+decisión el mensaje?, y el dataset trae grupo de control, así que la extensión natural es modelar el efecto incremental
+por cliente (uplift) \cite{gutierrez2017,radcliffe2007}.
+
+Comparamos tres enfoques estándar con LightGBM superficial como base: T-learner (un modelo de campaña y uno de
+control, el uplift es su diferencia), S-learner (un modelo con el tratamiento como variable) y transformación de clase
+\cite{kunzel2019}. El entrenamiento combina campaña y control; para la memoria de 8\,GB, la campaña de desarrollo se
+submuestrea al tamaño del control (lo que además equilibra los grupos 50/50) y el control se parte 80/20 para tener una
+prueba separada. Evaluamos con la curva Qini y el uplift@20\,\% sobre el conjunto que une la prueba de campaña con la de
+control.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{uplift_qini.png}
+\caption{Curva Qini: visitas incrementales acumuladas al ordenar por el uplift estimado de cada método.}
+\label{fig:qini}
+\end{figure}
+
+La transformación de clase fue el mejor método (coeficiente Qini 305.9; figura~\ref{fig:qini}) con un uplift@20\,\% de
++4.16 puntos (IC [3.23, 5.08]), frente a +1.34 que daba ordenar por propensión: ordenar por efecto triplica el
+incremental dentro del mismo presupuesto, con holgura estadística. El decil de mayor uplift estimado concentra +5.39
+puntos (IC [4.13, 6.54]).
+
+Todo esto supone que el control es un buen contrafactual, así que lo diagnosticamos. De 192 variables, solo una queda
+desequilibrada entre campaña y control, el historial de SMS (diferencia de medias estandarizada 0.20); un clasificador
+distingue los grupos con AUC 0.56. No es un sorteo limpio, pero el desequilibrio es modesto y está en una variable
+observada. Al ajustar el efecto promedio por estandarización sobre ese historial pasa de +0.76 a +0.58 puntos, y un
+ajuste por ponderación de propensión inversa (IPW) con todas las variables lo deja en +0.61 (IC [0.43, 0.78]). El
+efecto es pequeño pero robusto a los confusores observados; quedan los no observados.
+
+La figura~\ref{fig:hero} resume el proyecto en tres actos: priorizar (el modelo captura el 57\,\% de las visitas con el
+20\,\% de contactos), convencer (ordenar por uplift triplica el incremental) y resistir el ajuste (el efecto sobrevive a
+la estandarización y al IPW). La lectura honesta del bloque es matizada: existe señal de uplift y ordenar por efecto
+bate a ordenar por propensión, pero el efecto promedio es de menos de un punto porcentual, las estimaciones por persona
+son ruidosas y la asignación no es un experimento documentado, así que no afirmamos causalidad.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{hero_historia.png}
+\caption{La historia en tres actos: de priorizar (recall con el 20\,\% de contactos) a convencer (uplift@20\,\% frente a
+la priorización por propensión) y resistir el ajuste (efecto promedio ingenuo, estandarizado e IPW con IC 95\,\%).}
+\label{fig:hero}
+\end{figure*}
+
+\section{Limitaciones}
+
+Trabajamos con una sola campaña, sin fechas ni identificador, así que no hay validación en el tiempo ni por persona.
+Medimos propensión y no efecto del SMS; tanto la comparación con el control como el modelado de uplift son descriptivos,
+y el efecto incremental promedio es pequeño (menos de un punto porcentual). La documentación no explica la ventana en
+que se midió la visita, cómo se calcula el historial de SMS ni la fórmula de los coeficientes de variación. La capacidad
+de 20\,\%, los supuestos de costo del punto de equilibrio y la ausencia de precios reales son supuestos nuestros, y la
+temporalidad de las ventanas cortas la aceptamos porque así lo dice la documentación.
+
+\section{Conclusiones}
+
+Respondimos la pregunta: con el mismo 20\,\% de contactos, un modelo entrenado con información previa al envío
+concentra muchas más visitas que el historial de SMS. LightGBM llegó al 57.1\,\% de las visitas contra 18.2\,\% de la
+referencia SMS, y la regresión logística quedó muy cerca (56.4\,\%).
+
+Lo que más nos enseñó el proyecto salió de los regresos entre fases que prevé CRISP-DM. La exploración mostró que el
+historial de SMS no discrimina y nos obligó a buscar una referencia más exigente. La evaluación mostró que una regla
+manual de actividad reciente recoge tres cuartas partes de la mejora, así que el aporte principal del trabajo es haber
+encontrado qué información ordena la visita, con el modelo como un refinamiento modesto y estable. El contraste con el
+control mostró que el orden es de propensión: el modelo encuentra a quienes van a visitar, no necesariamente a quienes
+el mensaje convence. Las extensiones cierran esa historia por los dos lados: traducen el modelo a una decisión de
+presupuesto (la misma cobertura con muchos menos SMS) y, con un modelo de uplift, muestran que sí se puede ordenar por
+el efecto del SMS mejor que por la propensión, aunque con un efecto pequeño y sin poder afirmar causalidad. Para
+elegir clientes por el efecto del mensaje con garantías haría falta una campaña con control aleatorio documentado.
+
+\begin{thebibliography}{9}
+\small
+\bibitem{chapman2000} P. Chapman, J. Clinton, R. Kerber, T. Khabaza, T. Reinartz, C. Shearer y R. Wirth.
+\emph{CRISP-DM 1.0: Step-by-step data mining guide}. SPSS Inc., 2000.
+
+\bibitem{shearer2000} C. Shearer. The CRISP-DM model: the new blueprint for data mining. \emph{Journal of Data
+Warehousing}, 5(4):13--22, 2000.
+
+\bibitem{sklift} scikit-uplift. Lenta uplift modeling dataset (\texttt{sklift.datasets.fetch\_lenta}).
+\url{https://www.uplift-modeling.com/en/latest/api/datasets/fetch_lenta.html}. Consultado en noviembre de 2026.
+
+\bibitem{habr} Lenta y Microsoft. Anuncio del hackatón BigTarget (en ruso). Habr, 19 de junio de 2020.
+\url{https://habr.com/ru/post/506960}.
+
+\bibitem{lightgbm} G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye y T.-Y. Liu. LightGBM: A highly
+efficient gradient boosting decision tree. En \emph{Advances in Neural Information Processing Systems 30}, 2017.
+
+\bibitem{sklearn} F. Pedregosa \emph{et al.} Scikit-learn: Machine learning in Python. \emph{Journal of Machine
+Learning Research}, 12:2825--2830, 2011.
+
+\bibitem{efron1993} B. Efron y R. J. Tibshirani. \emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+
+\bibitem{brier1950} G. W. Brier. Verification of forecasts expressed in terms of probability. \emph{Monthly Weather
+Review}, 78(1):1--3, 1950.
+
+\bibitem{gutierrez2017} P. Gutierrez y J.-Y. Gérardy. Causal inference and uplift modelling: A review of the
+literature. En \emph{Proceedings of the International Conference on Predictive Applications and APIs}, PMLR
+67:1--13, 2017.
+
+\bibitem{radcliffe2007} N. J. Radcliffe. Using control groups to target on predicted lift: Building and assessing
+uplift models. \emph{Direct Marketing Analytics Journal}, 1:14--21, 2007.
+
+\bibitem{kunzel2019} S. R. Künzel, J. S. Sekhon, P. J. Bickel y B. Yu. Metalearners for estimating heterogeneous
+treatment effects using machine learning. \emph{Proceedings of the National Academy of Sciences}, 116(10):4156--4165,
+2019.
+\end{thebibliography}
+
+\end{document}
