@@ -10,9 +10,9 @@
 
 **🇲🇽 Español (esta página) · [🇬🇧 English version](README.en.md) · [📊 Tablero interactivo en vivo](https://gustavomieb.github.io/lenta-crisp-dm/) · [📄 Artículo (PDF)](articulo.pdf)**
 
-[![Tablero interactivo](resultados/figuras/tablero_preview.png)](https://gustavomieb.github.io/lenta-crisp-dm/)
+[![Tablero interactivo](resultados/figuras/tablero_demo.gif)](https://gustavomieb.github.io/lenta-crisp-dm/)
 
-<p align="center"><em>Tablero interactivo autocontenido — <a href="https://gustavomieb.github.io/lenta-crisp-dm/">haz clic para explorarlo en el navegador</a>.</em></p>
+<p align="center"><em>Tablero interactivo autocontenido — mueve el presupuesto y ve el alcance al instante. <a href="https://gustavomieb.github.io/lenta-crisp-dm/">Haz clic para explorarlo en el navegador</a>.</em></p>
 
 Proyecto final de Minería de Datos, Licenciatura en Ciencia de Datos, IIMAS-UNAM.
 

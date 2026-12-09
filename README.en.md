@@ -10,9 +10,9 @@
 
 **🇬🇧 English (this page) · [🇲🇽 Versión en español](README.md) · [📊 Live interactive dashboard](https://gustavomieb.github.io/lenta-crisp-dm/) · [📄 Paper (PDF)](articulo.pdf)**
 
-[![Interactive dashboard](resultados/figuras/tablero_preview.png)](https://gustavomieb.github.io/lenta-crisp-dm/)
+[![Interactive dashboard](resultados/figuras/tablero_demo.gif)](https://gustavomieb.github.io/lenta-crisp-dm/)
 
-<p align="center"><em>Self-contained interactive dashboard — <a href="https://gustavomieb.github.io/lenta-crisp-dm/">click to explore it in the browser</a>.</em></p>
+<p align="center"><em>Self-contained interactive dashboard — move the budget and watch the reach update live. <a href="https://gustavomieb.github.io/lenta-crisp-dm/">Click to explore it in the browser</a>.</em></p>
 
 Final project for the Data Mining course, BSc in Data Science, IIMAS-UNAM.
 
