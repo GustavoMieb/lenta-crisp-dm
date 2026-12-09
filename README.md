@@ -1,5 +1,19 @@
 # ¿A quién mandarle el SMS? Priorización de una campaña de Lenta con CRISP-DM
 
+[![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![LightGBM](https://img.shields.io/badge/LightGBM-4.x-1baf7a)](https://lightgbm.readthedocs.io/)
+[![Licencia](https://img.shields.io/badge/Licencia-MIT-blue.svg)](LICENSE)
+[![Tablero en vivo](https://img.shields.io/badge/%F0%9F%93%8A%20Tablero-en%20vivo-1baf7a)](https://gustavomieb.github.io/lenta-crisp-dm/)
+
+> Con un presupuesto que solo alcanza para contactar al 20 % de los clientes, ¿a quién le mandas el SMS? Un proyecto
+> completo de ciencia de datos bajo CRISP-DM: de la pregunta de negocio al modelo, y del modelo a la decisión.
+
+**🇲🇽 Español (esta página) · [🇬🇧 English version](README.en.md) · [📊 Tablero interactivo en vivo](https://gustavomieb.github.io/lenta-crisp-dm/) · [📄 Artículo (PDF)](articulo.pdf)**
+
+[![Tablero interactivo](resultados/figuras/tablero_preview.png)](https://gustavomieb.github.io/lenta-crisp-dm/)
+
+<p align="center"><em>Tablero interactivo autocontenido — <a href="https://gustavomieb.github.io/lenta-crisp-dm/">haz clic para explorarlo en el navegador</a>.</em></p>
+
 Proyecto final de Minería de Datos, Licenciatura en Ciencia de Datos, IIMAS-UNAM.
 
 Equipo: Gustavo Mier Basilio, Isaac Monroy Villegas y Carlo Killiano Ferrera Guardarrama.
@@ -22,7 +36,7 @@ Resultado en la prueba final (103 179 clientes que no se usaron para entrenar ni
 | Índice de actividad a 12 meses | 5 468 | 48.1 % |
 | Regla manual de actividad reciente | 6 237 | 54.9 % |
 | Regresión logística | 6 408 | 56.4 % |
-| LightGBM | 6 484 | 57.1 % |
+| **LightGBM** | **6 484** | **57.1 %** |
 
 Ordenar por historial de SMS rinde peor que el azar, porque el 56 % de los clientes tiene ese historial igual a 1.0.
 Lo que mejor predice la visita es la actividad reciente de compra. Al comparar con el grupo de control vimos que el
@@ -35,6 +49,13 @@ cuando modelamos el *efecto* del SMS (uplift) en vez de la propensión, ordenar 
 del 20 % contactado (+4.16 pp frente a +1.34 pp). El efecto promedio es pequeño (≈ +0.6–0.8 pp) pero sobrevive al ajuste
 por confusores observados (ingenuo +0.76 → estandarizado +0.58 → IPW +0.61 pp); como la asignación campaña/control no es
 un experimento documentado, lo tratamos como descriptivo, no como causalidad probada.
+
+## Resultados en imágenes
+
+| Alcance según el presupuesto | Curva Qini (uplift) | Calibración y ganancias |
+|:---:|:---:|:---:|
+| [![Presupuesto](resultados/figuras/negocio_curva_presupuesto.png)](resultados/figuras/negocio_curva_presupuesto.png) | [![Qini](resultados/figuras/uplift_qini.png)](resultados/figuras/uplift_qini.png) | [![Calibración](resultados/figuras/evaluacion_ganancias_calibracion.png)](resultados/figuras/evaluacion_ganancias_calibracion.png) |
+| Mismo alcance con 69 % menos SMS | Ordenar por efecto concentra el incremento | Las puntuaciones se leen como probabilidades |
 
 ## Cómo está organizado
 
@@ -61,6 +82,7 @@ reentrenan ni reeligen nada) para darle más valor de negocio:
 funciones.py      funciones que usan varios notebooks (métricas, preparación, modelos, validación cruzada,
                   caso de negocio y uplift)
 data/             aquí se descarga el dataset (no se sube a GitHub)
+docs/             versión del tablero publicada en GitHub Pages
 resultados/
   tablas/         tablas que generan los notebooks (incluye experimentos.csv)
   figuras/        gráficas
@@ -71,11 +93,19 @@ resultados/
 
 El tablero `resultados/tablero/dashboard_lenta.html` reúne en una sola página la curva de presupuesto (con un control
 deslizante), el perfil del cliente, los segmentos RFM, el mapa 2D y el resumen de uplift. No necesita servidor ni
-conexión: se abre con doble clic.
+conexión: se abre con doble clic, o en línea en **https://gustavomieb.github.io/lenta-crisp-dm/**.
 
 El artículo del proyecto está en `articulo.tex` (y su PDF compilado `articulo.pdf`), a dos columnas y organizado por las
 fases de CRISP-DM más las dos extensiones. Para recompilarlo: `latexmk -pdf articulo.tex` desde la raíz del repositorio
 (toma las figuras de `resultados/figuras/`).
+
+## Qué técnicas usa
+
+- **Metodología:** CRISP-DM de punta a punta, con la prueba final congelada antes del análisis supervisado.
+- **Modelado:** LightGBM y regresión logística, selección por validación cruzada de 5 folds, calibración de probabilidades.
+- **Evaluación:** Recall@20 %, lift, curvas de ganancias, bootstrap para intervalos de confianza y prueba de robustez (ablación de ventanas recientes).
+- **Causalidad / uplift:** T-learner, S-learner y transformación de clase; curva y coeficiente Qini; diagnóstico de balance (SMD) y ajuste por IPW, con honestidad sobre sus límites.
+- **Negocio:** traducción a presupuesto, ahorro de mensajes y punto de equilibrio; segmentación RFM; tablero interactivo.
 
 ## Cómo correrlo
 
@@ -114,3 +144,7 @@ probabilidades de la regresión logística difieren en menos de 0.0000001.
 - Anuncio del hackatón BigTarget: https://habr.com/ru/post/506960
 
 Los datos no tienen identificador de cliente ni fechas.
+
+## Licencia
+
+Código bajo licencia [MIT](LICENSE). El dataset Lenta pertenece a sus autores originales (ver *Fuente de los datos*).
